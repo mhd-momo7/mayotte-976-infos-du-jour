@@ -61,7 +61,7 @@ export function SignUpForm() {
         { candidate: cleanPseudonym },
       );
       if (availabilityError) {
-        throw new Error("Impossible de vérifier le pseudonyme. Réessayez dans un instant.");
+throw new Error("Impossible de vérifier le pseudonyme. Réessayez plus tard.");
       }
       if (!available) {
         throw new Error("Ce pseudonyme est déjà utilisé. Choisissez-en un autre.");
