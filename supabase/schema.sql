@@ -53,3 +53,4 @@ alter table public.report_confirmations enable row level security;
 -- Les politiques de lecture publique et de publication seront ajoutées
 -- après définition du workflow de modération et des rôles administrateurs.
 -- Ne pas activer les écritures publiques sans politiques RLS strictes.
+
