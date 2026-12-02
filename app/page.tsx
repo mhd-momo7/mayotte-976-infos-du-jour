@@ -1,3 +1,4 @@
+
 "use client";
 
 import dynamic from "next/dynamic";
@@ -10,6 +11,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { uploadReportMedia } from "@/lib/supabase/report-media";
 
 type Coordinates = [number, number];
+
 type LocalReport = {
   id: string;
   category: string;
@@ -49,11 +51,13 @@ export default function Home() {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [activeSection, setActiveSection] = useState("accueil");
+
   const [currentUser, setCurrentUser] = useState<{
     email: string;
     pseudonym: string | null;
     emailConfirmed: boolean;
   } | null>(null);
+
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -77,6 +81,7 @@ export default function Home() {
         .select("public_pseudonym")
         .eq("id", user.id)
         .maybeSingle();
+
       if (isMounted) {
         setCurrentUser({
           email: user.email ?? "",
@@ -86,30 +91,30 @@ export default function Home() {
       }
     }
 
-    
-void supabase.auth.getUser()
-  .then(({ data, error }) => {
-  if (!isMounted) return;
+    void supabase.auth.getUser()
+      .then(({ data, error }) => {
+        if (!isMounted) return;
 
-    if (error) setAuthError(error.message);
+        if (error) setAuthError(error.message);
 
-    updateCurrentUser(data.user);
-    setIsAuthLoading(false);
-  })
-  .catch((error: unknown) => {
-  if (!isMounted) return;
+        updateCurrentUser(data.user);
+        setIsAuthLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (!isMounted) return;
 
-    console.error("Erreur Supabase :", error);
+        console.error("Erreur Supabase :", error);
 
-    setAuthError(
-      error instanceof Error ? error.message : String(error)
-    );
+        setAuthError(
+          error instanceof Error ? error.message : String(error)
+        );
 
-    setIsAuthLoading(false);
-  });
+        setIsAuthLoading(false);
+      });
 
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       void updateCurrentUser(session?.user ?? null);
     });
 
@@ -121,22 +126,39 @@ void supabase.auth.getUser()
 
   function navigateTo(section: string) {
     setActiveSection(section);
-    if (section === "signaler") setShowReport(true);
+
+    if (section === "signaler") {
+      setShowReport(true);
+    }
 
     if (section === "accueil") {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
-    document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const target = document.getElementById(
+      section === "signaler" ? "report-form" : section
+    );
+
+    if (target) {
+      const position =
+        target.getBoundingClientRect().top + window.scrollY - 20;
+
+      window.scrollTo({
+        top: position,
+        behavior: "smooth",
+      });
+    }
   }
 
   async function handleReportSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     if (!currentUser || !currentUser.emailConfirmed) {
       setReportError("Connectez-vous et confirmez votre adresse e-mail pour enregistrer un signalement.");
       return;
     }
+
     if (!selectedPosition) {
       setReportError("Choisissez un emplacement sur la carte ou utilisez le bouton GPS.");
       return;
@@ -144,8 +166,10 @@ void supabase.auth.getUser()
 
     setIsSubmittingReport(true);
     setReportError(null);
+
     const reportId = crypto.randomUUID();
     let storagePaths: string[] = [];
+
     if (mediaFiles.length > 0 && isSupabaseConfigured()) {
       try {
         storagePaths = await uploadReportMedia(reportId, mediaFiles);
@@ -164,6 +188,7 @@ void supabase.auth.getUser()
       mediaCount: mediaFiles.length,
       storagePaths,
     };
+
     setLocalReports((reports) => [...reports, newReport]);
     setReportDraft(newReport);
     setSelectedPosition(null);
@@ -175,8 +200,13 @@ void supabase.auth.getUser()
     <main className="shell" id="accueil">
       <header className="top">
         <div className="brand-mark">976</div>
-        <div><p className="eyebrow">MAYOTTE 976</p><h1>INFOS DU JOUR</h1></div>
-        <button className="icon-button" aria-label="Voir les alertes" onClick={() => navigateTo("alertes")}><Bell /></button>
+        <div>
+          <p className="eyebrow">MAYOTTE 976</p>
+          <h1>INFOS DU JOUR</h1>
+        </div>
+        <button className="icon-button" aria-label="Voir les alertes" onClick={() => navigateTo("alertes")}>
+          <Bell />
+        </button>
       </header>
 
       <section className="welcome">
@@ -188,8 +218,11 @@ void supabase.auth.getUser()
       <section className="map-card" id="carte">
         <div className="section-heading">
           <h3>Carte de Mayotte</h3>
-          <span className="tag">{localReports.length} signalement{localReports.length === 1 ? "" : "s"}</span>
+          <span className="tag">
+            {localReports.length} signalement{localReports.length === 1 ? "" : "s"}
+          </span>
         </div>
+
         <div className="mayotte-map-frame" aria-label="Carte satellite interactive de Mayotte">
           <MayotteMap
             reports={localReports}
@@ -201,10 +234,12 @@ void supabase.auth.getUser()
             }}
           />
         </div>
+
         <p className="muted small">
           Imagerie satellite · Zoom avec les boutons, la molette ou le pincement. Cliquez sur la carte pour choisir
           l’emplacement d’un signalement.
         </p>
+
         {selectedPosition && (
           <p className="muted small" role="status">
             Position sélectionnée : {selectedPosition[0].toFixed(5)}, {selectedPosition[1].toFixed(5)}.
@@ -213,45 +248,74 @@ void supabase.auth.getUser()
       </section>
 
       <section>
-        <div className="section-heading"><h3>Explorer</h3><span className="muted small">4 rubriques</span></div>
+        <div className="section-heading">
+          <h3>Explorer</h3>
+          <span className="muted small">4 rubriques</span>
+        </div>
+
         <div className="category-grid">
-          {categories.map(({label, detail, Icon}) => (
+          {categories.map(({ label, detail, Icon }) => (
             <article className="category" key={label}>
-              <Icon size={25} /><h4>{label}</h4><p>{detail}</p>
+              <Icon size={25} />
+              <h4>{label}</h4>
+              <p>{detail}</p>
             </article>
           ))}
         </div>
       </section>
 
-      <button id="signaler" className="report-button" aria-expanded={showReport} aria-controls="report-form" onClick={() => {
-        setShowReport(!showReport);
-        setReportDraft(null);
-        setReportError(null);
-      }}>
+      <button
+        id="signaler"
+        className="report-button"
+        aria-expanded={showReport}
+        aria-controls="report-form"
+        onClick={() => {
+          setShowReport(!showReport);
+          setReportDraft(null);
+          setReportError(null);
+        }}
+      >
         <PlusCircle /> Signaler un événement
       </button>
 
       {showReport && (
         <section className="report-panel" id="report-form" aria-labelledby="report-heading">
           <h3 id="report-heading">Nouveau signalement</h3>
+
           <p className="muted small">
             {currentUser?.emailConfirmed
               ? "Vous êtes connecté. Ce formulaire crée un brouillon local; il ne publie rien automatiquement."
               : "La consultation reste libre. Connectez-vous pour enregistrer un signalement."}
           </p>
+
           <form onSubmit={handleReportSubmit}>
             <label htmlFor="report-category">Type d'événement</label>
-            <select id="report-category" value={category} onChange={e => {
-              setCategory(e.target.value);
-              setReportDraft(null);
-            }}>
-              {["Embouteillage", "Accident", "Route bloquée", "Danger sur la route", "Travaux", "Perturbation de barge", "Météo"].map(x => <option key={x}>{x}</option>)}
+
+            <select
+              id="report-category"
+              value={category}
+              onChange={e => {
+                setCategory(e.target.value);
+                setReportDraft(null);
+              }}
+            >
+              {["Embouteillage", "Accident", "Route bloquée", "Danger sur la route", "Travaux", "Perturbation de barge", "Météo"].map(x => (
+                <option key={x}>{x}</option>
+              ))}
             </select>
+
             <label htmlFor="report-comment">Commentaire</label>
-            <textarea id="report-comment" value={comment} onChange={e => {
-              setComment(e.target.value);
-              setReportDraft(null);
-            }} placeholder="Décrivez brièvement la situation…" />
+
+            <textarea
+              id="report-comment"
+              value={comment}
+              onChange={e => {
+                setComment(e.target.value);
+                setReportDraft(null);
+              }}
+              placeholder="Décrivez brièvement la situation…"
+            />
+
             <ReportMediaPicker
               files={mediaFiles}
               onChange={(files) => {
@@ -260,9 +324,15 @@ void supabase.auth.getUser()
               }}
               onError={setMediaError}
             />
+
             {mediaError && <p className="form-error" role="alert">{mediaError}</p>}
-            <p className="muted small">Choisissez une position en cliquant sur la carte ou avec le bouton « Ma position ». Ne prenez jamais de photo ou vidéo en conduisant.</p>
+
+            <p className="muted small">
+              Choisissez une position en cliquant sur la carte ou avec le bouton « Ma position ». Ne prenez jamais de photo ou vidéo en conduisant.
+            </p>
+
             {reportError && <p className="form-error" role="alert">{reportError}</p>}
+
             {(!currentUser || !currentUser.emailConfirmed) && !isAuthLoading && (
               <p className="small">
                 <Link href="/auth/connexion?next=%2F">Se connecter</Link>
@@ -270,6 +340,7 @@ void supabase.auth.getUser()
                 <Link href="/auth/inscription">Créer un compte</Link>
               </p>
             )}
+
             {reportDraft && (
               <p className="muted small" role="status">
                 Brouillon ajouté à la carte pour cette session. Catégorie : {reportDraft.category}.
@@ -282,21 +353,34 @@ void supabase.auth.getUser()
                 {" "}Le signalement n’est pas publié.
               </p>
             )}
+
             <button type="submit" className="secondary-button" disabled={isSubmittingReport}>
               {isSubmittingReport ? "Enregistrement…" : "Enregistrer un brouillon local"}
             </button>{" "}
-            <button type="button" className="secondary-button" onClick={() => {
-              setShowReport(false);
-              setReportDraft(null);
-              setReportError(null);
-            }}>Fermer le formulaire</button>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setShowReport(false);
+                setReportDraft(null);
+                setReportError(null);
+              }}
+            >
+              Fermer le formulaire
+            </button>
           </form>
         </section>
       )}
 
       <section className="map-card" id="alertes" aria-labelledby="alerts-heading">
-        <div className="section-heading"><h3 id="alerts-heading">Alertes</h3><span className="tag">Aperçu</span></div>
-        <p className="muted small">Les alertes en temps réel seront disponibles lorsque les signalements et leur modération seront connectés.</p>
+        <div className="section-heading">
+          <h3 id="alerts-heading">Alertes</h3>
+          <span className="tag">Aperçu</span>
+        </div>
+        <p className="muted small">
+          Les alertes en temps réel seront disponibles lorsque les signalements et leur modération seront connectés.
+        </p>
       </section>
 
       <section className="map-card" id="compte" aria-labelledby="account-heading">
@@ -304,6 +388,7 @@ void supabase.auth.getUser()
           <h3 id="account-heading">Compte</h3>
           <span className="tag">{currentUser ? "Connecté" : "Visiteur"}</span>
         </div>
+
         {isAuthLoading ? (
           <p className="muted small">Vérification de la session…</p>
         ) : currentUser ? (
@@ -311,9 +396,13 @@ void supabase.auth.getUser()
             <p className="muted small">
               {currentUser.pseudonym ?? currentUser.email} · {currentUser.email}
             </p>
+
             {!currentUser.emailConfirmed && (
-              <p className="status status-warn">Confirmez votre adresse e-mail avant d’enregistrer un signalement.</p>
+              <p className="status status-warn">
+                Confirmez votre adresse e-mail avant d’enregistrer un signalement.
+              </p>
             )}
+
             <Link href="/compte" className="secondary-link">Gérer mon compte</Link>
           </>
         ) : (
@@ -322,7 +411,9 @@ void supabase.auth.getUser()
               La consultation reste accessible sans compte. Connectez-vous pour enregistrer un signalement.
               {!isSupabaseConfigured() && " Supabase doit être configuré pour activer les comptes."}
             </p>
+
             {authError && <p className="form-error" role="alert">{authError}</p>}
+
             <div className="auth-actions">
               <Link href="/auth/connexion" className="secondary-button">Se connecter</Link>
               <Link href="/auth/inscription" className="primary-button">Créer un compte</Link>
@@ -331,13 +422,32 @@ void supabase.auth.getUser()
         )}
       </section>
 
-      <footer><span>© Mayotte 976</span><span>Français · Shimaoré · Kibushi</span></footer>
+      <footer>
+        <span>© Mayotte 976</span>
+        <span>Français · Shimaoré · Kibushi</span>
+      </footer>
+
       <nav className="bottom-nav" aria-label="Navigation principale">
-        <button type="button" aria-current={activeSection === "accueil" ? "page" : undefined} aria-controls="accueil" onClick={() => navigateTo("accueil")}>⌂<small>Accueil</small></button>
-        <button type="button" aria-current={activeSection === "carte" ? "page" : undefined} aria-controls="carte" onClick={() => navigateTo("carte")}>⌖<small>Carte</small></button>
-        <button type="button" aria-current={activeSection === "signaler" ? "page" : undefined} aria-controls="report-form" onClick={() => navigateTo("signaler")}>＋<small>Signaler</small></button>
-        <button type="button" aria-current={activeSection === "alertes" ? "page" : undefined} aria-controls="alertes" onClick={() => navigateTo("alertes")}>♧<small>Alertes</small></button>
-        <button type="button" aria-current={activeSection === "compte" ? "page" : undefined} aria-controls="compte" onClick={() => navigateTo("compte")}><UserRound size={19}/><small>Compte</small></button>
+        <button type="button" aria-current={activeSection === "accueil" ? "page" : undefined} aria-controls="accueil" onClick={() => navigateTo("accueil")}>
+          ⌂<small>Accueil</small>
+        </button>
+
+        <button type="button" aria-current={activeSection === "carte" ? "page" : undefined} aria-controls="carte" onClick={() => navigateTo("carte")}>
+          ⌖<small>Carte</small>
+        </button>
+
+        <button type="button" aria-current={activeSection === "signaler" ? "page" : undefined} aria-controls="report-form" onClick={() => navigateTo("signaler")}>
+          ＋<small>Signaler</small>
+        </button>
+
+        <button type="button" aria-current={activeSection === "alertes" ? "page" : undefined} aria-controls="alertes" onClick={() => navigateTo("alertes")}>
+          ♧<small>Alertes</small>
+        </button>
+
+        <button type="button" aria-current={activeSection === "compte" ? "page" : undefined} aria-controls="compte" onClick={() => navigateTo("compte")}>
+          <UserRound size={19} />
+          <small>Compte</small>
+        </button>
       </nav>
     </main>
   );
