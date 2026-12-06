@@ -66,12 +66,10 @@ function GpsControl({
     useState<Coordinates | null>(null);
 
   const [accuracy, setAccuracy] = useState(0);
-  const [message, setMessage] = useState("");
-  const [isLocating, setIsLocating] = useState(false);
+  const [message, setMessage] = useState("Recherche GPS…");
 
   const watchId = useRef<number | null>(null);
   const callbackRef = useRef(onUserPositionChange);
-  const hasReceivedPosition = useRef(false);
 
   useEffect(() => {
     callbackRef.current = onUserPositionChange;
@@ -88,8 +86,6 @@ function GpsControl({
         navigator.geolocation.clearWatch(watchId.current);
         watchId.current = null;
       }
-
-      setIsLocating(false);
     }
 
     function startTracking() {
@@ -99,9 +95,6 @@ function GpsControl({
       ) {
         return;
       }
-
-      setIsLocating(true);
-      setMessage("");
 
       watchId.current = navigator.geolocation.watchPosition(
         (position) => {
@@ -113,7 +106,7 @@ function GpsControl({
           setUserPosition(coords);
           setAccuracy(position.coords.accuracy);
           callbackRef.current(coords);
-          setIsLocating(false);
+
           setMessage(
             `GPS actif · précision ±${Math.round(
               position.coords.accuracy
@@ -122,16 +115,14 @@ function GpsControl({
         },
         (error) => {
           const messages: Record<number, string> = {
-            1: "Autorisez la localisation dans les réglages du téléphone.",
-            2: "Position GPS momentanément indisponible.",
-            3: "Recherche GPS expirée. Nouvelle tentative possible.",
+            1: "Autorisez la localisation dans les réglages.",
+            2: "Position GPS indisponible.",
+            3: "Recherche GPS expirée.",
           };
 
           setMessage(
-            messages[error.code] ?? "Erreur de géolocalisation."
+            messages[error.code] ?? "Erreur GPS."
           );
-
-          setIsLocating(false);
 
           if (error.code === 1) {
             stopTracking();
@@ -163,7 +154,6 @@ function GpsControl({
 
     return () => {
       stopTracking();
-
       document.removeEventListener(
         "visibilitychange",
         handleVisibilityChange
@@ -192,17 +182,12 @@ function GpsControl({
           onClick={goToMyPosition}
           disabled={!userPosition}
         >
-          <span aria-hidden="true">⌖</span>
-          {isLocating
-            ? "Localisation…"
-            : "Ma position"}
+          ⌖ Ma position
         </button>
 
-        {message && (
-          <span className="map-gps-message" role="status">
-            {message}
-          </span>
-        )}
+        <span className="map-gps-message" role="status">
+          {message}
+        </span>
       </div>
 
       {userPosition && (
