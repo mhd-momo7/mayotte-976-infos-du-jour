@@ -1,10 +1,9 @@
 
-
 "use client";
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   CarFront,
@@ -76,8 +75,16 @@ export default function Home() {
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [reportDraft, setReportDraft] = useState<LocalReport | null>(null);
   const [localReports, setLocalReports] = useState<LocalReport[]>([]);
+
   const [selectedPosition, setSelectedPosition] =
     useState<Coordinates | null>(null);
+
+  const [userPosition, setUserPosition] =
+    useState<Coordinates | null>(null);
+
+  // Permet de conserver le choix manuel de l'utilisateur.
+  const hasManuallySelectedPosition = useRef(false);
+
   const [reportError, setReportError] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
@@ -162,11 +169,35 @@ export default function Home() {
     };
   }, []);
 
+  // Réception de la position GPS par le composant de la carte.
+  function handleUserPositionChange(position: Coordinates | null) {
+    setUserPosition(position);
+
+    // Si l'utilisateur n'a pas choisi manuellement un emplacement,
+    // la position sélectionnée suit automatiquement le GPS.
+    if (!hasManuallySelectedPosition.current && position) {
+      setSelectedPosition(position);
+    }
+  }
+
+  // Ouverture du formulaire avec la dernière position GPS connue.
+  function openReportForm() {
+    hasManuallySelectedPosition.current = false;
+
+    if (userPosition) {
+      setSelectedPosition(userPosition);
+    }
+
+    setShowReport(true);
+    setReportDraft(null);
+    setReportError(null);
+  }
+
   function navigateTo(section: string) {
     setActiveSection(section);
 
     if (section === "signaler") {
-      setShowReport(true);
+      openReportForm();
 
       window.setTimeout(() => {
         const target = document.getElementById("report-form");
@@ -217,9 +248,15 @@ export default function Home() {
       return;
     }
 
-    if (!selectedPosition) {
+    // Priorité à la position GPS la plus récente,
+    // sauf si l'utilisateur a choisi un emplacement manuel.
+    const reportPosition = hasManuallySelectedPosition.current
+      ? selectedPosition
+      : userPosition ?? selectedPosition;
+
+    if (!reportPosition) {
       setReportError(
-        "Choisissez un emplacement sur la carte ou utilisez le bouton GPS."
+        "Position GPS indisponible. Autorisez la localisation ou choisissez un emplacement sur la carte."
       );
       return;
     }
@@ -252,14 +289,14 @@ export default function Home() {
       id: reportId,
       category,
       comment: comment.trim(),
-      position: selectedPosition,
+      position: reportPosition,
       mediaCount: mediaFiles.length,
       storagePaths,
     };
 
     setLocalReports((reports) => [...reports, newReport]);
     setReportDraft(newReport);
-    setSelectedPosition(null);
+    setSelectedPosition(reportPosition);
     setReportError(null);
     setIsSubmittingReport(false);
   }
@@ -314,10 +351,13 @@ export default function Home() {
             reports={localReports}
             selectedPosition={selectedPosition}
             onSelectPosition={(position: Coordinates) => {
+              // Un clic sur la carte correspond à un choix manuel.
+              hasManuallySelectedPosition.current = true;
               setSelectedPosition(position);
               setReportError(null);
               setReportDraft(null);
             }}
+            onUserPositionChange={handleUserPositionChange}
           />
         </div>
 
@@ -327,9 +367,23 @@ export default function Home() {
           l’emplacement d’un signalement.
         </p>
 
+        {userPosition && (
+          <p className="muted small" role="status">
+            GPS actif : {userPosition[0].toFixed(5)},{" "}
+            {userPosition[1].toFixed(5)}.
+          </p>
+        )}
+
+        {!userPosition && (
+          <p className="muted small" role="status">
+            En attente de la position GPS. Autorisez la localisation
+            dans votre navigateur ou sur votre téléphone.
+          </p>
+        )}
+
         {selectedPosition && (
           <p className="muted small" role="status">
-            Position sélectionnée :{" "}
+            Position du signalement :{" "}
             {selectedPosition[0].toFixed(5)},{" "}
             {selectedPosition[1].toFixed(5)}.
           </p>
@@ -360,9 +414,11 @@ export default function Home() {
         aria-expanded={showReport}
         aria-controls="report-form"
         onClick={() => {
-          setShowReport(!showReport);
-          setReportDraft(null);
-          setReportError(null);
+          if (showReport) {
+            setShowReport(false);
+          } else {
+            openReportForm();
+          }
         }}
       >
         <PlusCircle /> Signaler un événement
@@ -438,9 +494,10 @@ export default function Home() {
             )}
 
             <p className="muted small">
-              Choisissez une position en cliquant sur la carte
-              ou avec le bouton « Ma position ». Ne prenez jamais
-              de photo ou vidéo en conduisant.
+              {userPosition
+                ? "Votre position GPS est utilisée automatiquement. Vous pouvez aussi choisir un autre emplacement sur la carte."
+                : "Position GPS indisponible pour le moment. Autorisez la localisation ou choisissez un emplacement sur la carte."}
+              {" "}Ne prenez jamais de photo ou vidéo en conduisant.
             </p>
 
             {reportError && (
